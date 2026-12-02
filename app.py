@@ -7,8 +7,8 @@ import streamlit as st
 from dotenv import load_dotenv
 
 from agent.core import AutonomousAgent
+from agent.offline import OfflineAgent
 from agent.memory import MemoryStore
-
 
 # --------------------------------------------------
 # 1. Application configuration
@@ -58,6 +58,12 @@ env_key = os.getenv("OPENAI_API_KEY", "")
 with st.sidebar:
 
     st.header("Agent settings")
+    mode = st.radio(
+        "Execution mode",
+        ["Offline Demo Mode", "OpenAI Mode"],
+        index=0,
+        help="Offline mode runs without API calls or API credits."
+    )
 
     api_key = st.text_input(
         "OpenAI API key",
@@ -236,85 +242,77 @@ def render_events(container, events):
 
 if run_clicked:
 
-    if not api_key.strip():
-
-        st.error(
-            "Add your OpenAI API key in the sidebar "
-            "or in your .env file."
-        )
-
-    elif not goal.strip():
-
+    if not goal.strip():
         st.warning("Enter a goal before starting.")
 
-    else:
+    elif mode == "OpenAI Mode" and not api_key.strip():
+        st.error(
+            "Add your OpenAI API key in the sidebar "
+            "or your .env file."
+        )
 
+    else:
         st.session_state.events = []
         st.session_state.last_result = ""
-
         st.session_state.running = True
 
         trace_placeholder = st.empty()
         status_placeholder = st.empty()
 
         def log_event(event):
-
             st.session_state.events.append(event)
 
-            # Update the dashboard after every event.
             render_events(
                 trace_placeholder,
-                st.session_state.events,
+                st.session_state.events
             )
 
             if event.get("type") == "status":
-
-                status_placeholder.info(
-                    event.get("content", "")
-                )
+                status_placeholder.info(event.get("content", ""))
 
             elif event.get("type") == "complete":
-
                 status_placeholder.success(
                     "Agent execution finished."
                 )
 
             elif event.get("type") == "api_error":
-
                 status_placeholder.error(
-                    "An API error occurred."
+                    event.get("content", "")
                 )
 
         try:
+            if mode == "Offline Demo Mode":
+                agent = OfflineAgent(
+                    memory=memory,
+                    max_steps=max_steps,
+                    allow_write=allow_write
+                )
 
-            agent = AutonomousAgent(
-                api_key=api_key.strip(),
-                model=model.strip(),
-                memory=memory,
-                max_steps=max_steps,
-                allow_write=allow_write,
-            )
+            else:
+                agent = AutonomousAgent(
+                    api_key=api_key.strip(),
+                    model=model.strip(),
+                    memory=memory,
+                    max_steps=max_steps,
+                    allow_write=allow_write
+                )
 
             with st.spinner("Agent is working..."):
-
                 result = agent.run(
                     session_id=st.session_state.session_id,
                     goal=goal.strip(),
                     context=context.strip(),
-                    on_event=log_event,
+                    on_event=log_event
                 )
 
             st.session_state.last_result = result
 
         except Exception as exc:
-
             st.error(
-                f"Agent run failed: "
-                f"{type(exc).__name__}: {exc}"
+                f"Agent run failed: {type(exc).__name__}: {exc}"
             )
 
         finally:
-
             st.session_state.running = False
 
 
