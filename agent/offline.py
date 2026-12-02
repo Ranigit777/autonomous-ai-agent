@@ -116,7 +116,7 @@ No files were created during this run.
 - Planning and tool selection use predefined local logic.
 - No OpenAI API calls were made.
 - Web research and advanced AI reasoning are not performed.
-- One missing-file error was deliberately tested.
+- {"Missing-file recovery was tested." if errors else "Missing-file recovery was not executed in this run."}
 
 ## Error Recovery
 {len(errors)} error(s) captured. The agent continued after the expected missing-file failure.
